@@ -2,7 +2,7 @@
   "mcpServers": {
     "codecharter": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/bin/codecharter-mcp.mjs"]
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/codecharter-mcp.mjs"]
     }
   }
 }
