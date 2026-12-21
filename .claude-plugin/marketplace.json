@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "codecharter",
-      "source": "./",
+      "source": "./plugins/codecharter",
       "description": "Keeps coding agents within your .NET architecture: architectural context before a change, deterministic rule checks with fix guidance after it. Nearly 250 built-in rules plus your own; the same rules in MCP, CLI and CI."
     }
   ],

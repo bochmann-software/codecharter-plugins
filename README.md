@@ -75,7 +75,7 @@ With the .NET 10 SDK you can run the tool without installing it: `dnx CodeCharte
 - `analyze_diff`, `analyze_file`, `analyze_solution` and `run_coverage` for deterministic checks after it, with `explain_rule` for the fix guidance.
 - Rule authoring tools to write your own rules.
 
-The bundled skill (`skills/codecharter`) and `GEMINI.md` tell the agent when to use them. Full tool reference: [MCP documentation](https://codecharter.tools/docs/en/cli/mcp).
+The bundled skill (`plugins/codecharter/skills/codecharter`) and `GEMINI.md` tell the agent when to use them. Full tool reference: [MCP documentation](https://codecharter.tools/docs/en/cli/mcp).
 
 ## Support and legal
 

@@ -22,10 +22,5 @@
   "documentationUrl": "https://codecharter.tools/docs/en/cli/mcp",
   "supportUrl": "mailto:support@codecharter.tools",
   "privacyPolicyUrl": "https://codecharter.tools/docs/en/security/privacy",
-  "termsOfServiceUrl": "https://codecharter.tools/agb",
-  "network": {
-    "hosts": [
-      "codecharter.tools"
-    ]
-  }
+  "termsOfServiceUrl": "https://codecharter.tools/agb"
 }
