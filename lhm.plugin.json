@@ -1987,6 +1987,7 @@
       "installationDetails": {
         "packageName": "CodeCharter.Cli",
         "setupSteps": [
+          "Install the .NET SDK 9.0 or later",
           "dotnet tool install -g CodeCharter.Cli",
           "codecharter login"
         ]
@@ -1997,21 +1998,7 @@
         "args": [
           "mcp"
         ]
-      },
-      "systemDependencies": [
-        {
-          "name": ".NET SDK",
-          "type": "runtime",
-          "requiredVersion": "9.0",
-          "checkCommand": "dotnet --version",
-          "description": "Runs the CodeCharter .NET tool",
-          "installInstructions": {
-            "windows": "winget install Microsoft.DotNet.SDK.9",
-            "macos": "brew install --cask dotnet-sdk",
-            "linux": "https://learn.microsoft.com/dotnet/core/install/linux"
-          }
-        }
-      ]
+      }
     }
   ]
 }
