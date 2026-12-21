@@ -1,0 +1,1982 @@
+{
+  "identifier": "bochmann-software-codecharter-plugins",
+  "name": "CodeCharter",
+  "version": "1.8.2",
+  "author": "Bochmann Software",
+  "authorUrl": "https://bochmann-software.com",
+  "homepage": "https://codecharter.tools",
+  "description": "Deterministic code-quality gate for .NET, built for coding agents. The MCP server analyzes exactly the lines an agent changed against nearly 250 built-in rules plus your own (a small DSL versioned in the repo), checks changed-line coverage, and answers dependency-graph questions (impact, neighbours, paths) before a change. Runs locally via the .NET tool CodeCharter.Cli (codecharter mcp); a CodeCharter account is required (30-day free trial).",
+  "tags": [
+    "dotnet",
+    "csharp",
+    "code-quality",
+    "static-analysis",
+    "architecture",
+    "coding-agents"
+  ],
+  "prompts": [],
+  "resources": [],
+  "tools": [
+    {
+      "name": "analyze_diff",
+      "description": "Analyse only the lines changed in a diff (or git ref range) against the workspace rule set. Returns findings whose line positions fall within added/modified lines, plus findings without a source location (e.g. namespace-level metrics) whose namespace gains a type or has a type declaration changed by the diff; location-less findings that cannot be attributed are named in the Notice. Context findings are those in diff-touched files off the changed lines, location-less findings whose namespace has a type in a diff-touched file, and coupling-neighbour findings: type-level findings on a type, and namespace-level findings on its namespace, of rules that read CouplingAfferent, UsedByTypes, Instability or DistanceFromMainSequence, whose files the diff does not touch but which a production type declared in a touched file uses, so the diff can raise its afferent coupling and instability (the Notice names up to ten of them by entity and rule, then counts the rest, with and without include_context). The analysis reads only the current revision, so a coupling neighbour that was already over a threshold before the diff is listed as well, and a use or a consumer the diff removes is not traced. Without include_context, context findings are gated in Findings as well, except coupling-neighbour findings, which are only named in the Notice. Uses the same warm per-workspace cache as analyze_file. Always check the result's IsInconclusive flag before treating empty findings as clean — it is true whenever the run's reach is short (fewer rules resolved or evaluated than configured, a rule source that contributed nothing, config/lockfile drift, a rule the engine could not evaluate because it names an unknown property or collection, a rule that threw while it was evaluated, a profile rule that could not be loaded, a profile whose metadata could not be read, a project with a broken code model, e.g. unrestored profile bundles or packages) or the diff had nothing to analyse or changed no file of the analysis unit it located, the Notice field explains why, and Run.Reach.InconclusiveReasons names each cause as a stable code. When the diff changes the declaration header of a type (kind, modifiers or base list, e.g. a class that becomes a record), the findings located on a signature line that names that type (the line of a method with that return type, of a parameter of that type, of a property or field of that type, or of a type header whose base list names it) in untouched files that use it are context findings too; a type is matched by its qualified name and generic arity, and its base list by what the declaration lists directly; at most 50 such files are traced in all, the types with the fewest files first, and the Notice names the types left out when there are more. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "diff": {
+            "description": "Raw unified diff text (output of 'git diff'). Exactly one of diff or git_ref must be provided.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "git_ref": {
+            "description": "Git ref range such as 'main..HEAD'. The server runs 'git diff <ref> --unified=0' in the workspace (see path). A two-dot range is diffed from the merge base (git's three-dot form) so commits that landed on the base branch since the branch point are not attributed to the range; an explicit three-dot range is used as typed, and a bare ref or SHA keeps git's meaning of 'working tree against that commit', with untracked files that are not ignored counted as new files. Exactly one of diff or git_ref must be provided.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "min_severity": {
+            "description": "Minimum severity to include. One of: info, warn, error. Defaults to info.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "include_context": {
+            "description": "When true, also includes findings in diff-touched files whose reported line is not among the changed lines (e.g. a missing XML doc on a newly added method when the diagnostic line falls outside the changed range). Location-less findings (e.g. namespace-level metrics) whose namespace has a type in a diff-touched file, but no changed type declaration, are included as well, and so are coupling-neighbour findings: type- and namespace-level findings (e.g. high-afferent-coupling, namespace instability or distance) on a type whose files are untouched but which a type in a diff-touched file uses; the analysis reads only the current revision, so such a neighbour shows up even when it was over the threshold before the diff. Indirect findings are returned in ContextFindings so agents can distinguish them from direct findings in Findings. When false, those indirect findings are gated in Findings instead, except coupling-neighbour findings, which are never gated and which the Notice names by entity and rule id (other context findings by count per severity and rule).",
+            "type": "boolean",
+            "default": false
+          },
+          "path": {
+            "description": "Absolute path to any file/dir in the workspace, used to resolve the diff's relative paths and as the git working directory. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      }
+    },
+    {
+      "name": "analyze_file",
+      "description": "Analyse a single file against the workspace's rule set and return findings. Uses a warm per-workspace cache; first call is cold, subsequent calls are fast. Always check the result's IsInconclusive flag before treating empty findings as clean — it is true whenever the run's reach is short (fewer rules resolved or evaluated than configured, a rule source that contributed nothing, config/lockfile drift, a rule the engine could not evaluate because it names an unknown property or collection, a profile rule that could not be loaded, a profile whose metadata could not be read, a project with a broken code model, e.g. unrestored profile bundles or packages), the Notice field explains why, and Run.Reach.InconclusiveReasons names each cause as a stable code. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "description": "Absolute or cwd-relative path of the file to analyse.",
+            "type": "string"
+          },
+          "min_severity": {
+            "description": "Minimum severity to include in the results. One of: info, warn, error. Defaults to info.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "analyze_solution",
+      "description": "Run a full-solution scan against the workspace rule set and return all findings. Uses a warm per-workspace cache; first call is cold, subsequent calls are fast. Sends progress notifications while iterating files. Always check the result's IsInconclusive flag before treating empty findings as clean — it is true whenever the run's reach is short (fewer rules resolved or evaluated than configured, a rule source that contributed nothing, config/lockfile drift, a rule the engine could not evaluate because it names an unknown property or collection, a profile rule that could not be loaded, a profile whose metadata could not be read, a project with a broken code model, e.g. unrestored profile bundles or packages), the Notice field explains why, and Run.Reach.InconclusiveReasons names each cause as a stable code. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "min_severity": {
+            "description": "Minimum severity to include in the results. One of: info, warn, error. Defaults to info.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "include_paths": {
+            "description": "Glob patterns, relative to the repository root (the solution folder when no repository root is found), for source files to include, e.g. ['src/**/*.cs', 'Domain/**']. Blank patterns are rejected. Existing globs written against the solution folder need that folder's path relative to the repository root as a prefix, e.g. 'src/Domain/**'. When omitted all files are included.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default": null
+          },
+          "exclude_paths": {
+            "description": "Glob patterns, relative to the repository root (the solution folder when no repository root is found), for source files to exclude. Applied after include_paths. Blank patterns are rejected. Existing globs written against the solution folder need that folder's path relative to the repository root as a prefix, e.g. 'src/Domain/**'. E.g. ['tests/**', '**/*.g.cs'].",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default": null
+          },
+          "path": {
+            "description": "Absolute path to a .sln/.csproj or any file/dir in the workspace, used to locate the solution. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      }
+    },
+    {
+      "name": "config_mutate",
+      "description": "Apply a single .codecharter/config.yml mutation (set/unset/add/remove/promote), sharing the CLI's config write pipeline. Defaults to dry_run=true, returning the unified diff; pass dry_run=false to write. Requires 'workspace_path' when dry_run is false and refuses a write without it; when working in a git worktree, always pass 'workspace_path' pointing inside it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "description": "The mutation to apply: set, unset, add, remove, or promote.",
+            "type": "string"
+          },
+          "key": {
+            "description": "Dotted key for set/unset/promote (params.<rule>.<name>, overrides.<rule>.severity, or profiles.<slug>).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "value": {
+            "description": "The value to write, for set.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "section": {
+            "description": "List section for add/remove: exclude, rules (a rules directory relative to the repository root), profiles, ignore, or include.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "list_value": {
+            "description": "The glob/slug/rule value to add or remove (mutually exclusive with path).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "path": {
+            "description": "A local bundle path for a profile entry (add/remove profiles).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "in_namespace": {
+            "description": "Optional namespace filter for an ignore/include entry.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "match": {
+            "description": "Optional entity-name glob filter for an ignore/include entry.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "use_local": {
+            "description": "Target config.local.yml instead of config.yml. Defaults to false.",
+            "type": "boolean",
+            "default": false
+          },
+          "dry_run": {
+            "description": "When true (the default), return the unified diff instead of writing.",
+            "type": "boolean",
+            "default": true
+          },
+          "all": {
+            "description": "For promote: promote the entire config.local.yml overlay instead of a single key.",
+            "type": "boolean",
+            "default": false
+          },
+          "keep": {
+            "description": "For promote: copy instead of move (leave the entry in config.local.yml).",
+            "type": "boolean",
+            "default": false
+          },
+          "workspace_path": {
+            "description": "Absolute path to any file/dir in the workspace whose config to mutate. Required when dry_run is false (a write without it is refused); a dry run without it uses the server's current directory and says so.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      }
+    },
+    {
+      "name": "dry_run_rule",
+      "description": "Evaluate a draft .ccr rule against the cached workspace code model and return matching findings. Nothing is persisted. Closes the rule-writing feedback loop after validate_rule. Incomplete models are refused without evaluation when a project failed to load or could not resolve its core library, for example in an unrestored checkout. IsInconclusive and Notice explain when no evaluation was possible. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dsl_text": {
+            "description": "The full contents of a draft .ccr file — frontmatter (@name, @severity, @category, @description, @recommendation) followed by a query expression.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "include_paths": {
+            "description": "Glob patterns, relative to the repository root (the solution folder when no repository root is found), for source files to include, e.g. ['src/**/*.cs']. Blank patterns are rejected. Existing globs written against the solution folder need that folder's path relative to the repository root as a prefix, e.g. 'src/Domain/**'. When omitted all files are included.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default": null
+          },
+          "exclude_paths": {
+            "description": "Glob patterns, relative to the repository root (the solution folder when no repository root is found), for source files to exclude. Blank patterns are rejected. Existing globs written against the solution folder need that folder's path relative to the repository root as a prefix, e.g. 'src/Domain/**'. Applied after include_paths. E.g. ['tests/**', '**/*.g.cs'].",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default": null
+          },
+          "max_results": {
+            "description": "Maximum number of findings to return. Defaults to 50. Set higher to page through large result sets.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "severity_override": {
+            "description": "Override the rule's declared @severity for this run only. One of: info, warn, error.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "path": {
+            "description": "Absolute path to a .sln/.csproj or any file/dir in the workspace, used to locate the solution. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "dsl_text"
+        ]
+      }
+    },
+    {
+      "name": "explain_rule",
+      "description": "Return the full body and metadata for a single workspace rule, with its scope (how far its findings can reach: local, upstream, downstream or solution-wide, and why) and its cost class. On miss, lists the closest known rule ids. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "description": "Rule identifier (file-stem of the .ccr file, or the legacy .cgr, e.g. 'empty-catch-block').",
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path to any file/dir in the workspace, used to locate the rule source. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "rule_id"
+        ]
+      }
+    },
+    {
+      "name": "get_authoring_docs",
+      "description": "Return a rule-authoring documentation topic as markdown: getting-started, dsl-grammar, predicates, rule-examples, spec-format (the .spec.md format and what a spec run reports), or parameters (@param + config.yml). Mirrors the docs:// resources for clients that do not auto-read MCP resources. The response stays within a 96 KiB MCP response budget; every shipped topic fits it with its complete content, and a topic too large even for that is saved to the file named by fullResultPath.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "description": "Topic to fetch. One of: getting-started, dsl-grammar, predicates, rule-examples, spec-format, parameters.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "topic"
+        ]
+      }
+    },
+    {
+      "name": "graph_cycles",
+      "description": "Find every dependency cycle in the signature-level and call-edge coupling graph, aggregated to type, namespace (default), or project granularity, via an iterative Tarjan strongly-connected-component search. A component of size 1 is never reported: a node cannot depend on itself in this graph. Each component reports its members, a representative shortestCycle (a concrete node chain to act on), and closingEdges - every intra-component edge with a breaksComponent verdict computed by re-running the SCC search over the component minus that one edge. breaksComponent=true means removing that single edge alone destroys the cycle; false means the cycle survives it, so shortestCycle is the more useful signal for a dense component. closingEdges are sorted (breaksComponent desc, weight asc). Level 'types' is noisy (companion and nested types commonly reference each other) - prefer 'namespaces' for architectural review. Pass target to ask 'is this type in a cycle, and which one?' instead of scanning every component. Use edge_kinds to narrow which kinds are considered. Every result reports estimatedTokens; pass max_tokens to cap the payload size. Uses a warm per-workspace cache; first call is cold, subsequent calls are fast. Check run.reach.isInconclusive before trusting the result: when it is true the underlying analysis was incomplete (reasons in run.reach.inconclusiveReasons and diagnostics) and edges may be missing. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "description": "Aggregation granularity: 'types', 'namespaces', or 'projects'. Case-insensitive. Defaults to namespaces.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "target": {
+            "description": "Restrict the result to the component containing this type: an exact or case-insensitive full type name, a name suffix, or a source file path. A type compiled by several projects can yield one component per project copy that is in a cycle at the namespace and project level (the copies are merged at the type level). When given, max_components is ignored (so more than one component can be returned); an empty result plus a notice is returned when the type is in no cycle.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "path": {
+            "description": "Absolute path to a .sln/.csproj or any file/dir in the workspace, used to locate the solution. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_components": {
+            "description": "Maximum number of components to return, biggest first. Defaults to 20. Ignored when target is given.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "max_members_per_component": {
+            "description": "Maximum number of members (and closing edges) per component before truncating. Defaults to 25.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "min_size": {
+            "description": "Minimum component size to report. Defaults to 2.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "max_tokens": {
+            "description": "Approximate maximum payload size in tokens, estimated from a canonical compact JSON serialization at ~4 bytes per token — an estimate, not a tokenizer count. The accumulation unit is a whole component, never a half-populated one. Every result reports estimatedTokens so you can calibrate. Not supported with --format mermaid|dot. Omit for no size limit.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "edge_kinds": {
+            "description": "Comma-separated list of edge kinds to include: inherits, implements, uses, calls, attributes, creates. Case-insensitive. Omit for all six.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      }
+    },
+    {
+      "name": "graph_diff",
+      "description": "Compare the projected signature-level and call-edge coupling graph between two git refs - the structural effect of a branch, directly reviewable. base is required; head defaults to the working tree. Reports added/removed nodes, added/removed/changed edges (weight deltas), and a per-aggregate fan-in/fan-out/instability coupling-change summary sorted by magnitude. A rename is one removed node plus one added node - no rename detection is performed. Node/edge ids containing an ordinal '#n' suffix are unstable across revisions and excluded from the diff. A base-side cache miss costs a dotnet restore plus a full solution analysis (tens of seconds to minutes) and runs in the BACKGROUND: the first call for a given base/head pair returns isPending: true immediately; call again with the same base/head/path to get the finished diff, or to keep waiting up to the soft budget. Repeat calls for an already-materialized base are served from a per-commit disk cache and are fast. Use edge_kinds to narrow which kinds are diffed. Every result reports estimatedTokens; pass max_tokens to cap the payload size. Check run.reach.isInconclusive before trusting the result: when it is true the underlying analysis was incomplete (reasons in run.reach.inconclusiveReasons and diagnostics) and edges may be missing. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "description": "Revision to compare against. Required.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "head": {
+            "description": "Revision to compare. Omit for the working tree.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "level": {
+            "description": "Coupling-summary and edge roll-up granularity: 'types' (default), 'namespaces', or 'projects'. Case-insensitive.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_nodes": {
+            "description": "Maximum entries per added/removed node bucket. Defaults to 50.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "max_edges": {
+            "description": "Maximum entries per added/removed/changed edge bucket. Defaults to 100.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "top": {
+            "description": "Maximum coupling-summary entries, sorted by absolute total-degree change descending. Defaults to 20.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "path": {
+            "description": "Absolute path to a .sln/.csproj or any file/dir in the workspace, used to locate the solution. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_tokens": {
+            "description": "Approximate maximum payload size in tokens, estimated from a canonical compact JSON serialization at ~4 bytes per token — an estimate, not a tokenizer count. Every result reports estimatedTokens so you can calibrate. Omit for no size limit.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "edge_kinds": {
+            "description": "Comma-separated list of edge kinds to include: inherits, implements, uses, calls, attributes, creates. Case-insensitive. Omit for all six.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      }
+    },
+    {
+      "name": "graph_hubs",
+      "description": "Rank the most-coupled nodes in the signature-level and call-edge coupling graph by fan-in, fan-out, or graph-derived instability, aggregated to type (default), namespace, or project granularity. fanIn/fanOut count distinct neighbouring nodes; weightedFanIn/weightedFanOut sum edge weights; total is fanIn+fanOut. instability = fanOut / (fanIn + fanOut) over distinct degrees, null when the node has no edges at all - never 0, since 0 means maximally stable. Degrees come from this graph's own edges, NOT from the metrics analysis pass: they will not match CouplingAfferent/CouplingEfferent, which use a different edge set and skip nested types. Pass scope (a namespace or assembly prefix) to restrict which nodes are ranked while degrees stay computed over the whole graph - a scoped row's fanIn/fanOut remain the honest global numbers. sort_by=instability without raising min_degree produces a list dominated by rarely-touched nodes that trivially score close to 1.0 or 0.0. Use edge_kinds to narrow which kinds are considered - restricted to calls it answers 'which type is invoked from the most places'; restricted to inherits,implements it answers 'which abstraction has the most implementors'. No diagram format: a ranked table is not a graph. Every result reports estimatedTokens; pass max_tokens to cap the payload size. Uses a warm per-workspace cache; first call is cold, subsequent calls are fast. Check run.reach.isInconclusive before trusting the result: when it is true the underlying analysis was incomplete (reasons in run.reach.inconclusiveReasons and diagnostics) and edges may be missing. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "description": "Aggregation granularity: 'types' (default), 'namespaces', or 'projects'. Case-insensitive.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "sort_by": {
+            "description": "Sort key: 'fan_in' (default), 'fan_out', or 'instability'. Case-insensitive. total, weightedFanIn and weightedFanOut are always present as fields regardless of sort_by.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "scope": {
+            "description": "Namespace or assembly prefix (ordinal, case-insensitive) restricting which nodes are ranked. Degrees stay computed over the whole graph, so fanIn/fanOut remain global counts. A scope matching no node returns an empty ranking plus a notice.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "path": {
+            "description": "Absolute path to a .sln/.csproj or any file/dir in the workspace, used to locate the solution. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "top": {
+            "description": "Maximum number of hub entries to return, ranked by sort_by. Defaults to 20.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "min_degree": {
+            "description": "Minimum fanIn + fanOut a node needs to be listed, suppressing the long tail of isolated nodes. Defaults to 1.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "max_tokens": {
+            "description": "Approximate maximum payload size in tokens, estimated from a canonical compact JSON serialization at ~4 bytes per token — an estimate, not a tokenizer count. The accumulation unit is a whole hub entry, never a half-populated one. Every result reports estimatedTokens so you can calibrate. Omit for no size limit.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "edge_kinds": {
+            "description": "Comma-separated list of edge kinds to include: inherits, implements, uses, calls, attributes, creates. Case-insensitive. Omit for all six.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      }
+    },
+    {
+      "name": "graph_impact",
+      "description": "With only target: return its transitive inbound closure ('who depends on this type'), grouped by distance, up to a depth and node budget. With source as well: return up to max_paths shortest dependency paths from source to target as node chains with edge kinds. Edges come from declared inheritance, interface implementation, member/parameter/return/field/event types, and (by default) invocations in method bodies, accessors and initializers that resolved to a unique method symbol, so this reflects call-graph impact as well as signature-level coupling. Use edge_kinds to narrow which kinds are traversed. An ambiguous or unresolved target/source returns a candidate list instead of guessing. through_implementations defaults to true and additionally traverses an Implements edge in reverse (interface to implementation), because in DI-style code a consumer depends on the interface rather than its implementation, so the implementation's impact would otherwise be invisible; reversed hops are annotated in the result, and the result reports how many nodes were reached only through one. Set through_implementations to false to traverse only declared edge directions. Every result reports estimatedTokens; pass max_tokens to cap the payload size. Uses a warm per-workspace cache; first call is cold, subsequent calls are fast. Check run.reach.isInconclusive before trusting the result: when it is true the underlying analysis was incomplete (reasons in run.reach.inconclusiveReasons and diagnostics) and edges may be missing. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "description": "The type whose inbound impact (or, with source, dependency paths) to compute: an exact or case-insensitive full type name, a name suffix, or a source file path. Required.",
+            "type": "string"
+          },
+          "source": {
+            "description": "When given, resolved the same way as target; switches the query from an inbound transitive closure to up to max_paths shortest dependency paths from this type to target. Omit to run the transitive-closure query.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "path": {
+            "description": "Absolute path to a .sln/.csproj or any file/dir in the workspace, used to locate the solution. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "depth": {
+            "description": "Maximum number of hops to search. Bounds the transitive closure's distance and the path search's search radius. Defaults to 10.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "max_nodes": {
+            "description": "Maximum number of nodes to visit before truncating the search. Defaults to 200.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "max_paths": {
+            "description": "Maximum number of shortest paths to return when source is given. Defaults to 5.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "through_implementations": {
+            "description": "Set to false to traverse only declared edge directions (an Implements edge from a type to its interface, never the reverse). Defaults to true, because in DI-style code a consumer depends on the interface, so the implementation's impact is otherwise invisible. Reversed hops are annotated in the result, and the result reports how many nodes were reached only through one.",
+            "type": "boolean",
+            "default": true
+          },
+          "max_tokens": {
+            "description": "Approximate maximum payload size in tokens, estimated from a canonical compact JSON serialization at ~4 bytes per token — an estimate, not a tokenizer count. Applied on top of max_nodes and max_paths; the result reports every limit that bound it in boundBy. Every result reports estimatedTokens so you can calibrate. Not supported with --format mermaid|dot. Omit for no size limit.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "edge_kinds": {
+            "description": "Comma-separated list of edge kinds to traverse: inherits, implements, uses, calls, attributes, creates. Case-insensitive. Omit for all six.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "target"
+        ]
+      }
+    },
+    {
+      "name": "graph_neighborhood",
+      "description": "Resolve a type and return it with full member signatures (accessibility, modifiers, short type names, parameter list, file:line), then its neighbors grouped by relation (inherits/inherited-by, implements/implemented-by, uses/used-by, calls/called-by) up to a breadth-first depth. Edges come from declared inheritance, interface implementation, member/parameter/return/field/event types, and (by default) invocations in method bodies, accessors and initializers that resolved to a unique method symbol. Use edge_kinds to narrow which kinds are expanded. An ambiguous or unresolved target returns a candidate list instead of guessing. Every result reports estimatedTokens; pass max_tokens to cap the payload size. Uses a warm per-workspace cache; first call is cold, subsequent calls are fast. Check run.reach.isInconclusive before trusting the result: when it is true the underlying analysis was incomplete (reasons in run.reach.inconclusiveReasons and diagnostics) and edges may be missing. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "description": "The focus type to resolve: an exact or case-insensitive full type name (e.g. 'MyApp.Services.OrderService'), a name suffix (e.g. 'OrderService'), or a source file path (absolute, or relative and matched as a path suffix). Required.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path to a .sln/.csproj or any file/dir in the workspace, used to locate the solution. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "depth": {
+            "description": "How many breadth-first hops to expand from the focus type. Clamped to 1-3. Defaults to 1.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "direction": {
+            "description": "Which edge directions to expand along: 'out' (edges the focus type is the source of), 'in' (edges the focus type is the target of), or 'both'. Case-insensitive. Defaults to both.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "signatures": {
+            "description": "Which nodes to render full member signatures for: 'focus' (only the focus type), 'all' (focus and every direct, distance-1 neighbor), or 'none'. Case-insensitive. Defaults to focus.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_types": {
+            "description": "Maximum number of neighbor types to include before truncating the expansion. Defaults to 50.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "max_tokens": {
+            "description": "Approximate maximum payload size in tokens, estimated from a canonical compact JSON serialization at ~4 bytes per token — an estimate, not a tokenizer count. Applied on top of max_types; the result reports every limit that bound it in boundBy. Every result reports estimatedTokens so you can calibrate. Not supported with --format mermaid|dot. Omit for no size limit.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "edge_kinds": {
+            "description": "Comma-separated list of edge kinds to expand along: inherits, implements, uses, calls, attributes, creates. Case-insensitive. Omit for all six.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "target"
+        ]
+      }
+    },
+    {
+      "name": "graph_overview",
+      "description": "Return a solution-wide view of the signature-level and call-edge coupling graph, aggregated to project or namespace granularity: node counts and the top weighted directed edges between aggregates, sorted by weight descending and truncated to a budget. Edges come from declared inheritance, interface implementation, member/parameter/return/field/event types, and (by default) invocations in method bodies, accessors and initializers that resolved to a unique method symbol, attributed to the callee's declaring type. Use edge_kinds to narrow which kinds are included. Every result reports estimatedTokens; pass max_tokens to cap the payload size. Uses a warm per-workspace cache; first call is cold, subsequent calls are fast. Check run.reach.isInconclusive before trusting the result: when it is true the underlying analysis was incomplete (reasons in run.reach.inconclusiveReasons and diagnostics) and edges may be missing. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "description": "Aggregation granularity: 'projects' (one node per assembly) or 'namespaces' (one node per assembly+namespace pair). Case-insensitive. Defaults to namespaces.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "top": {
+            "description": "Maximum number of aggregated edges to return, sorted by weight (reference count) descending. Defaults to 50.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "path": {
+            "description": "Absolute path to a .sln/.csproj or any file/dir in the workspace, used to locate the solution. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_tokens": {
+            "description": "Approximate maximum payload size in tokens, estimated from a canonical compact JSON serialization at ~4 bytes per token — an estimate, not a tokenizer count. Applied on top of top; the result reports every limit that bound it in boundBy. Every result reports estimatedTokens so you can calibrate. Not supported with --format mermaid|dot. Omit for no size limit.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "edge_kinds": {
+            "description": "Comma-separated list of edge kinds to include: inherits, implements, uses, calls, attributes, creates. Case-insensitive. Omit for all six.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      }
+    },
+    {
+      "name": "graph_paths",
+      "description": "Dominator/interception query: does EVERY path from `from` to `to` pass through `must_pass_through`? This is not a shortest-path query (use graph_impact for that). Tri-state contract: allPathsIntercepted is true only for an exhaustive search that confirms it (isExhaustive=true); false always carries one concrete counterexamplePath that avoids must_pass_through and is sound regardless of any budget; any truncation instead reports undecided (allPathsIntercepted omitted/null, isExhaustive=false) - a universal claim is never reported as a truncated \"yes\". A true verdict can also mean `to` is simply unreachable from `from` at all (vacuously true) - see the notices. Without must_pass_through, this instead answers plain reachability (the `reachable` field) with the same honesty. level=types (default) traverses the signature-level coupling graph; level=methods traverses an on-demand induced subgraph of the method call graph (direct-invocation calls plus interface-dispatch and override links) - a method-level universal verdict (allPathsIntercepted=true, or reachable=false) carries an under-approximation caveat, since indirect dispatch (delegates, lambdas, constructors) is invisible to the model, while a counterexample path or a concretely found path is an existence proof and unaffected. An ambiguous or unresolved from/to/must_pass_through returns a candidate list instead of guessing. Every result reports estimatedTokens; pass max_tokens to cap the payload size and the search itself. Uses a warm per-workspace cache; first call is cold, subsequent calls are fast. Check run.reach.isInconclusive before trusting the result: when it is true the underlying analysis was incomplete (reasons in run.reach.inconclusiveReasons and diagnostics) and edges may be missing. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "description": "Every path's required start node: an exact or case-insensitive full name, a name suffix, or (level=types) a source file path. Required.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Every path's required end node, resolved the same way as from. Required.",
+            "type": "string"
+          },
+          "must_pass_through": {
+            "description": "When given, asks whether every path from `from` to `to` passes through this node, resolved the same way as from. Omit to ask plain reachability instead.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "level": {
+            "description": "Node granularity: 'types' (default) or 'methods'. Case-insensitive.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "path": {
+            "description": "Absolute path to a .sln/.csproj or any file/dir in the workspace, used to locate the solution. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_tokens": {
+            "description": "Approximate maximum payload size in tokens, estimated the same way graph_impact's max_tokens is. Also loosely bounds the underlying search: hitting the derived explored-node cap before the search can decide the answer reports undecided rather than a truncated result. Omit for a generous fixed exploration cap.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "edge_kinds": {
+            "description": "Comma-separated list of edge kinds to traverse at level=types: inherits, implements, uses, calls, attributes, creates. Case-insensitive. Ignored at level=methods. Omit for all six.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      }
+    },
+    {
+      "name": "list_rules",
+      "description": "List the rules that apply to the current workspace. Every entry reports 'ruleId', 'name', 'category', 'enabled' (whether the workspace actually enforces the rule, after profile defaults and config.yml ignore/include) plus 'severity' (as declared by the rule) and 'effectiveSeverity' (after config.yml overrides), and a 'description' shortened to 'descriptionMaxLength' characters so the whole catalog fits the response. The rules' 'params' and their full one-line descriptions need view='full', which for a large catalog arrives as a file named by fullResultPath unless you filter by category; explain_rule gives one rule's details. Filter by category, by minimum effective severity, or drop the disabled rules with include_disabled=false. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so. The response stays within a 96 KiB MCP response budget; a catalog too large even for that is saved to the file named by fullResultPath and only its counts are returned.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "description": "Optional case-insensitive category filter (e.g. 'Async', 'Documentation').",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "severity": {
+            "description": "Optional minimum effective severity. One of: info, warn, error. Defaults to info.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "include_disabled": {
+            "description": "Keep rules that are disabled in this workspace in the result (they are flagged with enabled=false). Defaults to true; pass false to list only the rules the workspace enforces.",
+            "type": "boolean",
+            "default": true
+          },
+          "path": {
+            "description": "Absolute path to any file/dir in the workspace, used to locate the rule source. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "view": {
+            "description": "Optional catalog view. One of: compact, full. Defaults to compact; full adds every rule's params and full one-line description, and for a large catalog arrives as a file named by fullResultPath unless you filter by category.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      }
+    },
+    {
+      "name": "req_acknowledge",
+      "description": "Acknowledge one Tier-B unknown edge on a rule criterion, appending an acknowledge: entry to its .req.md frontmatter. Cannot touch the nine pin keys, cannot flip a violated verdict to holds, and refuses Tier-A edges. Defaults to dry_run=true, returning the unified diff; pass dry_run=false to write. Requires 'path' (any file or directory inside the workspace to write into) and refuses without it; when working in a git worktree, always pass a path inside it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "req_id": {
+            "description": "The requirement id the criterion belongs to.",
+            "type": "string"
+          },
+          "criterion_id": {
+            "description": "The rule criterion's id.",
+            "type": "string"
+          },
+          "edge": {
+            "description": "The unknown edge's stable id, as reported by req_verify's unacknowledged_edges.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why the edge is accepted. Required.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "dry_run": {
+            "description": "When true (the default), return the unified diff instead of writing.",
+            "type": "boolean",
+            "default": true
+          },
+          "path": {
+            "description": "Required. Absolute path to any file/dir in the workspace whose requirement corpus is written. The call is refused without it.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "req_id",
+          "criterion_id",
+          "edge"
+        ]
+      }
+    },
+    {
+      "name": "req_affected",
+      "description": "Which requirements a diff touches (anchor regions changed) and which criteria's pins it may have invalidated, e.g. a rebuild that makes a manual criterion's fingerprint suspect. Never evaluates a verdict itself. Omitting diff/git_ref/files defaults to the working tree against HEAD. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "diff": {
+            "description": "Raw unified diff text. Mutually exclusive with git_ref and files.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "git_ref": {
+            "description": "Git range, e.g. main..HEAD. Mutually exclusive with diff and files.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "files": {
+            "description": "Comma-separated repo-relative paths. Mutually exclusive with diff and git_ref.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "path": {
+            "description": "Absolute path to any file/dir in the workspace. Omit for the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_tokens": {
+            "description": "Approximate payload cap; whole requirements are dropped from the tail until the estimate fits.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      }
+    },
+    {
+      "name": "req_bind",
+      "description": "Bind a criterion to its carrier (proposes the covers() tag for a test, the carrier value for a rule/manual/integration/external criterion) or add a traceability anchor on an existing requirement. Reports what is still missing afterwards (e.g. 'bound, approval pending'). Idempotent. Never writes an approval pin key. Requires 'path' (any file or directory inside the workspace to write into) and refuses without it; when working in a git worktree, always pass a path inside it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "req_id": {
+            "description": "The requirement id. Required.",
+            "type": "string"
+          },
+          "criterion_id": {
+            "description": "The criterion id. Required for criterion mode; ignored in anchor mode.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "carrier_kind": {
+            "description": "One of: rule, test, manual, integration, external. Sets/replaces the criterion's carrier; adds the criterion when it does not yet exist.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "target": {
+            "description": "The carrier value: test DeclarationId/FullName, DSL source for rule, procedure text for manual, system name for integration, party for external.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "confidence": {
+            "description": "Only 'needs-predicate' is accepted; omit otherwise.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "criterion_status": {
+            "description": "Only 'open' is accepted; omit otherwise.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "anchor_kind": {
+            "description": "One of: attribute_expected, symbol_id, file_selector. Its presence selects anchor mode. attribute_expected binds through the [Satisfies(\"<req id>\")] attributes in the code and names the type that carries them.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "anchor_symbol": {
+            "description": "The dotted-identifier payload for an attribute_expected/symbol_id anchor. For attribute_expected: the fully qualified type that carries [Satisfies] (a generic type without type arguments), not the attribute type; it must exist in the code.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "anchor_file": {
+            "description": "The forward-slash file path for a file_selector anchor.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "anchor_selector": {
+            "description": "The in-file selector for a file_selector anchor.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "verify_target": {
+            "description": "Resolve the target against the analyzed code model. Never blocks the write, only reports. Defaults to true.",
+            "type": "boolean",
+            "default": true
+          },
+          "dry_run": {
+            "description": "Compose, verify and re-parse, returning the diff, without writing. Defaults to false.",
+            "type": "boolean",
+            "default": false
+          },
+          "path": {
+            "description": "Required. Absolute path to any file/dir in the workspace whose requirement corpus is written. The call is refused without it.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "req_id"
+        ]
+      }
+    },
+    {
+      "name": "req_context",
+      "description": "Requirements in effect at a code symbol or file: directly anchored, transitively justified (via the [Satisfies] justification index), refined ancestors, and overlapping-scope requirements. Read-only. Rule criteria always report not_evaluated_here; call req_verify for a live verdict. Ambiguous or unresolved targets return candidates, never a guess. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "description": "Code symbol or file to resolve: exact/case-insensitive full type name, name suffix, method signature key, Type.Method, or a source file path. Required.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path to a .sln/.slnx/.csproj or any file/dir in the workspace, used to locate the solution and the requirement corpus. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "include": {
+            "description": "Comma-separated relation sections to include: anchored, justified, refines, overlaps. Case-insensitive. Omit for all four.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "prose": {
+            "description": "How much prose to render per requirement: 'none', 'summary' (first paragraph, capped), or 'full'. Defaults to summary.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_reqs": {
+            "description": "Maximum number of requirements to include before truncating. Defaults to 20.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "max_tokens": {
+            "description": "Approximate maximum payload size in tokens, estimated from a canonical compact JSON serialization at ~4 bytes per token. Every result reports estimatedTokens. Omit for no size limit.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "target"
+        ]
+      }
+    },
+    {
+      "name": "req_coverage",
+      "description": "Requirement-corpus coverage in both directions: per-requirement rollups (requirement -> code) and classified unjustified methods (code -> requirement, dead-candidate / undocumented-requirement-candidate / infrastructure-declared). No with_code option: code is this tool's subject matter, so an unavailable model is reported as inconclusive, never a percentage. Report only — the tolerated-legacy ratchet gate is opt-in via req.coverage.gate.enabled in config.yml and is not enforced by this tool. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "git_ref": {
+            "description": "Narrow the classified/rollup LISTS to this git ref range (e.g. main..HEAD); totals and percentages stay corpus-wide. Mutually exclusive with diff.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "diff": {
+            "description": "Raw unified diff text, same narrowing as git_ref.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "path": {
+            "description": "Absolute path to any file/dir in the workspace. Omit for the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_tokens": {
+            "description": "Approximate payload cap for the classified/rollup lists; whole entries are dropped from the tail until the estimate fits.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      }
+    },
+    {
+      "name": "req_draft",
+      "description": "Scaffold a new .req.md requirement file: frontmatter, acceptance-criteria proposals (honestly classified as rule/test/manual/integration/external) and anchor proposals. Self-validates through the same parser `codecharter req check` uses. write defaults to false — review the returned skeleton, then call again with write=true. Requires 'path' (any file or directory inside the workspace to write into) and refuses without it; when working in a git worktree, always pass a path inside it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "description": "The requirement's title. Required.",
+            "type": "string"
+          },
+          "req_id": {
+            "description": "Requirement id matching ^[A-Za-z][A-Za-z0-9]*-[0-9]+$. Omit to auto-assign the next free REQ-<n>.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "kind": {
+            "description": "One of: functional, security, legal, performance, usability, infrastructure. Defaults to functional.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "priority": {
+            "description": "One of: must, should, could. Defaults to must.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "status": {
+            "description": "One of: open, in-progress, implemented, partial. Defaults to open.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "contractual": {
+            "description": "Whether the requirement is contractually binding. Defaults to false.",
+            "type": "boolean",
+            "default": false
+          },
+          "section": {
+            "description": "Optional document section.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "source": {
+            "description": "Optional originating reference (issue URL, spec section).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "summary": {
+            "description": "Seeds the prose body.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "out_of_scope": {
+            "description": "Seeds the '## Out of Scope' section. The section is always emitted, with a TODO line when this is omitted.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "criteria": {
+            "description": "Proposed acceptance criteria.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "carrier": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "confidence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "carrier"
+              ]
+            },
+            "default": null
+          },
+          "anchors": {
+            "description": "Proposed traceability anchors.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "symbol": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "file": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "selector": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "default": null
+          },
+          "relations": {
+            "description": "Links to other requirements (refines/conflicts), emitted only when non-empty.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "refines": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "default": null
+              },
+              "conflicts": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "default": null
+              }
+            },
+            "default": null
+          },
+          "write": {
+            "description": "When true, writes .codecharter/req/<id>.req.md. Refuses if the file already exists; there is no overwrite parameter. Defaults to false.",
+            "type": "boolean",
+            "default": false
+          },
+          "path": {
+            "description": "Required. Absolute path to any file/dir in the workspace whose requirement corpus is written. The call is refused without it.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "req_justify",
+      "description": "Reverse walk from a code symbol or file to its anchored requirement roots (\"why does this method exist\"). Answers justified/not_justified/unknown; absence of evidence is never rendered as not_justified. Read-only. witness defaults to 'roots' (the justifying requirement's [Satisfies] anchor sites, labelled as set membership, not a path proof); 'paths' is opt-in and token-bounded. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "description": "Code symbol or file to resolve, same contract as req_context's target. Required.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path to a .sln/.slnx/.csproj or any file/dir in the workspace. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "witness": {
+            "description": "How much justifying evidence to report: 'none', 'roots' (default), or 'paths' (opt-in, token-bounded bounded call-path search).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_reqs": {
+            "description": "Maximum number of justifying requirements to include before truncating. Defaults to 20.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "max_tokens": {
+            "description": "Approximate maximum payload size in tokens, estimated the same way as the graph tools. Every result reports estimatedTokens. Omit for no size limit.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "target"
+        ]
+      }
+    },
+    {
+      "name": "req_request_acceptance",
+      "description": "Flag a test/manual acceptance criterion as ready for human acceptance. Refuses rule/integration/external criteria and already-approved criteria (no-op). Writes only the acceptance-request marker keys, which carry no evidence. Never calls another MCP server — returns a ready-to-post QuestionDraft and the CLI command a human runs to actually approve. Requires 'path' (any file or directory inside the workspace to write into) and refuses without it; when working in a git worktree, always pass a path inside it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "req_id": {
+            "description": "The requirement id. Required.",
+            "type": "string"
+          },
+          "criterion_id": {
+            "description": "The criterion id. Required.",
+            "type": "string"
+          },
+          "requested_by": {
+            "description": "Who is requesting acceptance, recorded verbatim as the requester, never as an approver. Defaults to 'agent'.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "note": {
+            "description": "Why acceptance is being requested (what was implemented/changed).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "project_key": {
+            "description": "Only shapes the returned QuestionDraft; never used to call anything.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "dry_run": {
+            "description": "Compose and validate the request but write nothing. Defaults to false.",
+            "type": "boolean",
+            "default": false
+          },
+          "path": {
+            "description": "Required. Absolute path to any file/dir in the workspace whose requirement corpus is written. The call is refused without it.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "req_id",
+          "criterion_id"
+        ]
+      }
+    },
+    {
+      "name": "req_search",
+      "description": "Full-text and metadata search over the requirement corpus (.codecharter/req) — duplicate prevention, PM questions. Never acquires a code model, so it is always fast. Every filter combines as a conjunction; ordering is deterministic, no fuzzy scoring. Read-only. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "description": "Ordinal-ignore-case substring over id, title, prose body and criterion carriers.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "id": {
+            "description": "Exact requirement id (ordinal).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "status": {
+            "description": "Requirement status filter: open, in-progress, implemented, or partial.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "kind": {
+            "description": "Requirement kind filter: functional, security, legal, performance, usability, or infrastructure.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "priority": {
+            "description": "MoSCoW priority filter: must, should, or could.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "contractual": {
+            "description": "Filter on whether the requirement is contractually binding.",
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "default": null
+          },
+          "section": {
+            "description": "Exact document section match.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "path": {
+            "description": "Absolute path to any file/dir in the workspace, used to locate the requirement corpus. Omit to use the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "prose": {
+            "description": "How much prose to render per match: 'none' (default), 'summary', or 'full'.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_results": {
+            "description": "Maximum number of matches to include before truncating. Defaults to 20.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "max_tokens": {
+            "description": "Approximate maximum payload size in tokens, estimated the same way as the graph tools. Every result reports estimatedTokens. Omit for no size limit.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      }
+    },
+    {
+      "name": "req_verify",
+      "description": "Verdict per acceptance criterion: holds/violated/unknown/stale/open, with reasons, violations and unacknowledged edges. A thin projection of the merged evaluator — no verb can mark a criterion fulfilled. Default scope is the requirements affected by the working-tree diff. When working in a git worktree, always pass 'path' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "req_id": {
+            "description": "One requirement id, or a comma-separated list. Takes precedence over scope.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "scope": {
+            "description": "\"diff\" (default; requirements affected by the same diff inputs req_affected would report) or \"all\" (whole corpus).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "git_ref": {
+            "description": "Git range for scope=diff, e.g. main..HEAD.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "diff": {
+            "description": "Raw unified diff text for scope=diff.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "path": {
+            "description": "Absolute path to any file/dir in the workspace. Omit for the server's current directory.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_tokens": {
+            "description": "Approximate payload cap; whole requirements are dropped from the tail until the estimate fits.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      }
+    },
+    {
+      "name": "run_coverage",
+      "description": "Run the coverage pipeline for the workspace: discover test projects, run 'dotnet test' with coverage collection (or analyze existing coverage files with skip_tests), and return a compact coverage verdict with bounded samples. The full original report, including per-project test outcomes and every uncovered region, is stored at fullResultPath under results_root. The minimum-coverage threshold comes from .codecharter config unless min_coverage overrides it. Set git_ref (e.g. 'main..HEAD') to gate the changed lines instead of the whole workspace: the compact result carries diffCoverage verdict/counts and an uncoveredChangedRegions sample. Set affected_by to the same range as git_ref to additionally narrow the run to only the test projects reachable from the changed files, with the full coverageScope preserved in the artifact. Long-running while tests execute; sends progress notifications. A call waits for the run only up to a soft budget (45 s by default, CODECHARTER_MCP_COVERAGE_BUDGET_SECONDS) and then returns status 'running' with runId, elapsedMs and phase while the run goes on: call run_coverage again with the same arguments to get the result, which is kept for 30 minutes until a response delivered it, and only while HEAD, the working tree, the .codecharter config and the commits git_ref/affected_by resolve to stay as they were when the run started; otherwise the call starts a new run. Other arguments start another run. Under the local host, stop a running run with 'codecharter host cancel <runId>'; a server running on its own stops its runs only when it shuts down. When working in a git worktree, always pass 'root' pointing inside it: without it the server's own working directory is used, which may be a different checkout, and the result says so. Returns a compact verdict within a 32 KiB final MCP response budget. fullResultPath is an absolute path to the complete original result and SDK envelope under results_root. Samples carry exact omitted counts. If details cannot be saved, fullResultPath is null and detailsUnavailable explains why; the original verdict is retained and retrying coverage is unnecessary.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "description": "Directory tree to scan for test projects. Omit to use the server's working directory (the workspace root). With git_ref the diff is still read from the repository root and every changed line a parsed coverage file measures counts, also outside root. A changed file outside root that no coverage file measures fails the diff gate only when a test project of the repository would measure it (listed in diffCoverage.unmeasuredFilesOutsideRoot); one in a project no test project references is listed in diffCoverage.unmeasuredProjectFiles and fails the gate only with the CLI's --fail-on-unmeasured-projects opt-in.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "skip_tests": {
+            "description": "When true, skip running 'dotnet test' and analyze the coverage.cobertura.xml files already under the results root instead, as they are: they are not tied to a commit, so rerun the tests after changing code. With affected_by, only the selected test projects need such files, and only theirs are read; files in a flat layout cannot be attributed to them, so that run fails as incomplete.",
+            "type": "boolean",
+            "default": false
+          },
+          "results_root": {
+            "description": "Directory where test and coverage artifacts are written. Defaults to <root>/TestResults/coverage.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "min_coverage": {
+            "description": "Explicit minimum required line-coverage percentage (0-100). Overrides the coverage.minimum-percent value from .codecharter/config.yml / config.local.yml; the built-in default is 100.",
+            "type": [
+              "number",
+              "null"
+            ],
+            "default": null
+          },
+          "git_ref": {
+            "description": "Optional range, e.g. 'main..HEAD' or 'origin/main..HEAD'. When set, the gate applies to the lines that range changed (diff coverage) instead of the whole workspace, and the report carries a diffCoverage section. A two-dot range is diffed from the merge base (git's three-dot form) so commits that landed on the base branch since the branch point are not attributed to the range; an explicit three-dot range is used as typed, and a bare ref or SHA keeps git's meaning of 'working tree against that commit', with untracked files that are not ignored counted as new files. A range that changed no measurable line passes, unless it changed production source files outside root that no coverage file measures but a test project of the repository would: those fail the gate and are listed in diffCoverage.unmeasuredFilesOutsideRoot. Such files in projects no test project references are listed in diffCoverage.unmeasuredProjectFiles and fail the gate only with the CLI's --fail-on-unmeasured-projects opt-in; files discovery, coverage.exclude or the collector settings leave out fail nothing.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "affected_by": {
+            "description": "Run only the test projects reachable, by reverse ProjectReference closure, from the git range's changed files, instead of every discovered test project. Must equal git_ref exactly and requires it to be set. With skip_tests, only the selected test projects need existing coverage files, and only theirs are read. With a single ref such as HEAD, untracked files that are not ignored count as changed, whatever their type. A changed file that maps to no project escalates the run back to every discovered test project, unless it matches coverage.affected-by-inert-paths in .codecharter/config.yml (files you declare no build or test reads, e.g. changelog.d/**; empty by default). A central file (the root Directory.Build.props, a .sln, .codecharter/config.yml, ..., or a match of coverage.affected-by-central-paths) escalates too, unless a coverage.affected-by-targeted-paths row matches it: a row's match selects that row's test projects in addition to the projects that contain the file and the test projects that reference them. After the run, a changed source file with no coverage data at all fails the run and names the file in coverageScope — --affected-by never lets a narrower suite selection render as a passing gate over data it never measured.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      }
+    },
+    {
+      "name": "save_rule",
+      "description": "Persist a drafted .ccr rule into the first rules directory the config of the workspace named by 'path' declares under 'rules:'. Refuses when none is declared (declare one with config_mutate add rules). Re-validates first and refuses to write a broken draft or to overwrite an existing rule unless overwrite=true. Pass spec_text to store the tested spec next to the rule as <rule>.spec.md; a spec the strict scanner reports errors for refuses the whole save, and an existing spec file follows the overwrite flag. The spec format is described in get_authoring_docs topic spec-format. Closes the rule-writing loop after dry_run_rule / test_rule_spec. Requires 'path' (any file or directory inside the workspace to write into) and refuses without it; when working in a git worktree, always pass a path inside it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dsl_text": {
+            "description": "The full contents of a .ccr file — frontmatter (@name, @severity, @category, @description, @recommendation) followed by a query expression.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "description": "Optional rule id (the .ccr file stem). Defaults to a slug of the @name directive. Lowercase, hyphen-separated.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "overwrite": {
+            "description": "When true, overwrite an existing rule file with the same id. Defaults to false.",
+            "type": "boolean",
+            "default": false
+          },
+          "path": {
+            "description": "Required. Absolute path to any file/dir in the workspace the rule is saved into. The call is refused without it.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "spec_text": {
+            "description": "Optional contents of the rule's .spec.md (the spec just tested with test_rule_spec). Scanned first: error diagnostics refuse the save with the list and nothing is written. Written next to the rule as <rule>.spec.md under the same overwrite rules as the rule file.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "dsl_text"
+        ]
+      }
+    },
+    {
+      "name": "scaffold_rule",
+      "description": "Return a ready-to-edit .ccr skeleton with frontmatter pre-filled from a description, plus the closest annotated example to adapt. Pass param_name (and optional param_type) to generate a configurable @param directive. The result also carries specSkeleton, a matching .spec.md starter (with a ## params block when param_name is set) to fill in and pass to save_rule as spec_text. The query body is a TODO stub; fill it in, then validate_rule / dry_run_rule / save_rule. The spec format is described in get_authoring_docs topic spec-format.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "description": "One-line description of what the rule should flag, e.g. 'public async methods without a CancellationToken'.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "description": "Optional category, e.g. Async, Design, Naming, Architecture, Style. Defaults to General.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "severity": {
+            "description": "Optional severity. One of: info, warn, error. Defaults to warn.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "param_name": {
+            "description": "Optional configurable parameter name (e.g. maxComplexity). When set, the skeleton includes a matching @param directive the reader can tune via config.yml.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "param_type": {
+            "description": "Optional @param type: int, float, bool, string, or enum. Defaults to int. Only used when param_name is set.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "description"
+        ]
+      }
+    },
+    {
+      "name": "search_rules",
+      "description": "Search the rule catalog on the portal (your own rules, or the curated example corpus) by free text, category, severity, or tag. Run this before scaffold_rule to check whether a near-duplicate rule already exists. Each hit carries the rule's scope class, the first reason for it and its cost class when the portal provides them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "description": "Free-text query. Omit or pass an empty string for a stable browse ordering.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "description": "Which corpus to search: 'example' (the curated CodeCharter rules, default) or 'mine' (the caller's own authored rules).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "categories": {
+            "description": "Optional category filter (OR across values), e.g. ['Async', 'Naming'].",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default": null
+          },
+          "severities": {
+            "description": "Optional severity filter (OR across values): info, warn, error, e.g. ['warn', 'error'].",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default": null
+          },
+          "tags": {
+            "description": "Optional tag filter (AND: a hit must carry every tag), e.g. ['security'].",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default": null
+          },
+          "in_profile": {
+            "description": "When set, restricts to rules used (true) or unused (false) in a profile.",
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "default": null
+          },
+          "page": {
+            "description": "1-based page number. Defaults to 1.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "page_size": {
+            "description": "Items per page. Defaults to 25, capped at 100.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "test_rule_spec",
+      "description": "Run a draft .ccr rule against a .spec.md (## hits / ## misses C# snippets) and report pass/fail per case. In-memory; nothing is persisted. Use after dry_run_rule to assert what the rule must and must not flag. The spec format (params, project, shared regions, case options, diagnostics) is in get_authoring_docs topic spec-format.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dsl_text": {
+            "description": "The full contents of a draft .ccr file — frontmatter (@name, @severity, @category, @description) followed by a query expression.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spec_text": {
+            "description": "The .spec.md Markdown: a '## hits' section with '### case' headings each followed by a ```csharp block that MUST be flagged, and a '## misses' section whose snippets must NOT be flagged.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule_id": {
+            "description": "Optional logical rule id used for matching violations and labelling results. Defaults to 'rule'.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "dsl_text",
+          "spec_text"
+        ]
+      }
+    },
+    {
+      "name": "validate_rule",
+      "description": "Parse a draft .ccr DSL text and return validation diagnostics, including @param default checks (type, range, enum), the declared parameters, the minimum engine version (declared with @minEngine, derived from the DSL features used, and the effective one) and, for a valid draft, its scope (local, upstream, downstream or solution-wide, and why) and cost class. Does not persist anything. To write the rule's spec, read get_authoring_docs topic spec-format.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dsl_text": {
+            "description": "The full contents of a draft .ccr file — frontmatter (@name, @severity, @category, @description, @recommendation), optional @minEngine (a quoted major.minor.patch version), optional @param declarations, followed by a query expression.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "dsl_text"
+        ]
+      }
+    }
+  ]
+}
