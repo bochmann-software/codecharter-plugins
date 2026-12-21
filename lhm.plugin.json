@@ -1,7 +1,7 @@
 {
   "identifier": "bochmann-software-codecharter-plugins",
   "name": "CodeCharter",
-  "version": "1.8.2",
+  "version": "1.8.3",
   "author": "Bochmann Software",
   "authorUrl": "https://bochmann-software.com",
   "homepage": "https://codecharter.tools",
@@ -2000,5 +2000,6 @@
         ]
       }
     }
-  ]
+  ],
+  "icon": "https://raw.githubusercontent.com/bochmann-software/codecharter-plugins/main/assets/logo-400.png"
 }
