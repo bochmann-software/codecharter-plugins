@@ -1978,5 +1978,40 @@
         ]
       }
     }
+  ],
+  "deploymentOptions": [
+    {
+      "installationMethod": "manual",
+      "isRecommended": true,
+      "description": "Install the CodeCharter .NET tool and run its MCP server over stdio. Sign in once with `codecharter login` (30-day free trial, no credit card).",
+      "installationDetails": {
+        "packageName": "CodeCharter.Cli",
+        "setupSteps": [
+          "dotnet tool install -g CodeCharter.Cli",
+          "codecharter login"
+        ]
+      },
+      "connection": {
+        "type": "stdio",
+        "command": "codecharter",
+        "args": [
+          "mcp"
+        ]
+      },
+      "systemDependencies": [
+        {
+          "name": ".NET SDK",
+          "type": "runtime",
+          "requiredVersion": "9.0",
+          "checkCommand": "dotnet --version",
+          "description": "Runs the CodeCharter .NET tool",
+          "installInstructions": {
+            "windows": "winget install Microsoft.DotNet.SDK.9",
+            "macos": "brew install --cask dotnet-sdk",
+            "linux": "https://learn.microsoft.com/dotnet/core/install/linux"
+          }
+        }
+      ]
+    }
   ]
 }
