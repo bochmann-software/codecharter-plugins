@@ -1,0 +1,15 @@
+{
+  "name": "codecharter-tools",
+  "owner": {
+    "name": "Bochmann Software GmbH",
+    "email": "support@codecharter.tools"
+  },
+  "plugins": [
+    {
+      "name": "codecharter",
+      "source": "./",
+      "description": "Keeps coding agents within your .NET architecture: architectural context before a change, deterministic rule checks with fix guidance after it. Nearly 250 built-in rules plus your own; the same rules in MCP, CLI and CI."
+    }
+  ],
+  "description": "Official CodeCharter plugins: the CodeCharter MCP server and an agent skill for .NET architecture and code-quality checks."
+}

@@ -1,0 +1,12 @@
+{
+  "name": "codecharter",
+  "version": "1.8.3",
+  "description": "Keeps coding agents within your .NET architecture: architectural context before a change, deterministic rule checks with fix guidance after it. Nearly 250 built-in rules plus your own; the same rules in MCP, CLI and CI.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "codecharter": {
+      "command": "codecharter",
+      "args": ["mcp"]
+    }
+  }
+}

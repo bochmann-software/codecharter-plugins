@@ -1,0 +1,31 @@
+{
+  "name": "codecharter",
+  "displayName": "CodeCharter",
+  "version": "1.8.3",
+  "description": "Keeps coding agents within your .NET architecture: architectural context before a change, deterministic rule checks with fix guidance after it. Nearly 250 built-in rules plus your own; the same rules in MCP, CLI and CI.",
+  "author": {
+    "name": "Bochmann Software GmbH",
+    "url": "https://codecharter.tools"
+  },
+  "homepage": "https://codecharter.tools",
+  "repository": "https://github.com/bochmann-software/codecharter-plugins",
+  "license": "MIT",
+  "keywords": [
+    "dotnet",
+    "csharp",
+    "mcp",
+    "static-analysis",
+    "architecture",
+    "code-quality",
+    "coding-agents"
+  ],
+  "documentationUrl": "https://codecharter.tools/docs/en/cli/mcp",
+  "supportUrl": "mailto:support@codecharter.tools",
+  "privacyPolicyUrl": "https://codecharter.tools/docs/en/security/privacy",
+  "termsOfServiceUrl": "https://codecharter.tools/agb",
+  "network": {
+    "hosts": [
+      "codecharter.tools"
+    ]
+  }
+}
